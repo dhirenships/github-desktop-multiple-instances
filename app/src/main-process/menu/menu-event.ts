@@ -6,6 +6,7 @@ export type MenuEvent =
   | 'show-changes'
   | 'show-history'
   | 'add-local-repository'
+  | 'switch-to-last-repository'
   | 'create-branch'
   | 'show-branches'
   | 'show-worktrees'

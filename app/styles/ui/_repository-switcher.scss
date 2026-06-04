@@ -1,0 +1,64 @@
+#repository-switcher {
+  position: fixed;
+  inset: 0;
+  z-index: var(--popup-z-index);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.repository-switcher-list {
+  width: min(520px, calc(100vw - var(--spacing-triple)));
+  max-height: min(360px, calc(100vh - var(--spacing-triple)));
+  overflow: hidden;
+  padding: var(--spacing-half);
+  border: var(--base-border);
+  border-radius: var(--border-radius);
+  background: var(--box-background-color);
+  box-shadow: var(--base-box-shadow);
+}
+
+.repository-switcher-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+  min-height: 54px;
+  padding: var(--spacing-half) var(--spacing);
+  border-radius: var(--border-radius);
+  color: var(--text-color);
+
+  .octicon {
+    flex: 0 0 auto;
+  }
+
+  &.selected {
+    color: var(--box-selected-active-text-color);
+    background: var(--box-selected-active-background-color);
+
+    .repository-switcher-item-path {
+      color: var(--box-selected-active-text-color);
+    }
+  }
+}
+
+.repository-switcher-item-text {
+  min-width: 0;
+}
+
+.repository-switcher-item-title,
+.repository-switcher-item-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repository-switcher-item-title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.repository-switcher-item-path {
+  margin-top: 2px;
+  color: var(--text-secondary-color);
+  font-size: var(--font-size-sm);
+}

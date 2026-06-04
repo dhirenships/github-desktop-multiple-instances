@@ -93,6 +93,26 @@ describe('repository list grouping', () => {
     assert.equal(items[2].repository.path, 'z')
   })
 
+  it('sorts recent repositories by most recent first', () => {
+    const repositories = [
+      new Repository('a', 1, null, false),
+      new Repository('b', 2, null, false),
+      new Repository('c', 3, null, false),
+      new Repository('d', 4, null, false),
+      new Repository('e', 5, null, false),
+      new Repository('f', 6, null, false),
+      new Repository('g', 7, null, false),
+      new Repository('h', 8, null, false),
+    ]
+
+    const grouped = groupRepositories(repositories, cache, [4, 2, 7])
+    assert.equal(grouped[0].identifier.kind, 'recent')
+    assert.deepEqual(
+      grouped[0].items.map(item => item.repository.id),
+      [4, 2, 7]
+    )
+  })
+
   it('only disambiguates Enterprise repositories', () => {
     const repoA = new Repository(
       'repo',

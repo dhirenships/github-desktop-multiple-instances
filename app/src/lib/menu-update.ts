@@ -127,6 +127,7 @@ const allMenuIds: ReadonlyArray<MenuIDs> = [
   'show-changes',
   'show-history',
   'show-repository-list',
+  'switch-to-last-repository',
   'show-branches-list',
   'open-working-directory',
   'show-repository-settings',
@@ -434,6 +435,7 @@ function getInWelcomeFlowBuilder(inWelcomeFlow: boolean): MenuStateBuilder {
 function getNoRepositoriesBuilder(state: IAppState): MenuStateBuilder {
   const noRepositoriesDisabledIds: ReadonlyArray<MenuIDs> = [
     'show-repository-list',
+    'switch-to-last-repository',
   ]
 
   const menuStateBuilder = new MenuStateBuilder()
@@ -448,6 +450,17 @@ function getNoRepositoriesBuilder(state: IAppState): MenuStateBuilder {
 
 function getAppMenuBuilder(state: IAppState): MenuStateBuilder {
   const menuStateBuilder = new MenuStateBuilder()
+  const repositoryIds = new Set(
+    state.repositories.map(repository => repository.id)
+  )
+  const hasRecentRepository = state.recentRepositories.some(id =>
+    repositoryIds.has(id)
+  )
+
+  menuStateBuilder.setEnabled(
+    'switch-to-last-repository',
+    hasRecentRepository
+  )
   const enabled = state.resizablePaneActive
 
   menuStateBuilder.setEnabled('increase-active-resizable-width', enabled)
