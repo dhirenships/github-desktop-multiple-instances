@@ -110,7 +110,8 @@ export function groupRepositories(
         group,
         repos,
         localRepositoryStateLookup,
-        groups
+        groups,
+        recentRepositories
       ),
     }))
 }
@@ -124,10 +125,18 @@ const toSortedListItems = (
   group: RepositoryListGroup,
   repositories: ReadonlyArray<Repositoryish>,
   localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>,
-  groups: Map<string, RepoGroupItem>
+  groups: Map<string, RepoGroupItem>,
+  recentRepositories: ReadonlyArray<number>
 ): IRepositoryListItem[] => {
   const groupNames = new Map<string, number>()
   const allNames = new Map<string, number>()
+  const recentRepositoryOrder = new Map<number, number>()
+
+  if (group.kind === 'recent') {
+    recentRepositories.forEach((id, index) =>
+      recentRepositoryOrder.set(id, index)
+    )
+  }
 
   for (const groupItem of groups.values()) {
     // All items in the recent group are by definition present in another
@@ -166,7 +175,14 @@ const toSortedListItems = (
         changedFilesCount: repoState?.changedFilesCount ?? 0,
       }
     })
-    .sort(({ repository: x }, { repository: y }) =>
-      caseInsensitiveCompare(getDisplayTitle(x), getDisplayTitle(y))
-    )
+    .sort(({ repository: x }, { repository: y }) => {
+      if (group.kind === 'recent') {
+        return (
+          (recentRepositoryOrder.get(x.id) ?? Number.MAX_SAFE_INTEGER) -
+          (recentRepositoryOrder.get(y.id) ?? Number.MAX_SAFE_INTEGER)
+        )
+      }
+
+      return caseInsensitiveCompare(getDisplayTitle(x), getDisplayTitle(y))
+    })
 }

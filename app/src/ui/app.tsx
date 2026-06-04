@@ -57,7 +57,7 @@ import {
   WorktreeDropdown,
   RevertProgress,
 } from './toolbar'
-import { iconForRepository, OcticonSymbol } from './octicons'
+import { iconForRepository, Octicon, OcticonSymbol } from './octicons'
 import * as octicons from './octicons/octicons.generated'
 import {
   showCertificateTrustDialog,
@@ -251,6 +251,15 @@ interface IAppProps {
   readonly startTime: number
 }
 
+interface IRepositorySwitcherState {
+  readonly repositories: ReadonlyArray<Repository>
+  readonly selectedIndex: number
+}
+
+interface IAppComponentState extends IAppState {
+  readonly repositorySwitcher: IRepositorySwitcherState | null
+}
+
 export const dialogTransitionTimeout = {
   enter: 250,
   exit: 100,
@@ -264,7 +273,7 @@ export const bannerTransitionTimeout = { enter: 500, exit: 400 }
  * changes. See https://github.com/desktop/desktop/issues/1398.
  */
 const ReadyDelay = 100
-export class App extends React.Component<IAppProps, IAppState> {
+export class App extends React.Component<IAppProps, IAppComponentState> {
   private loading = true
 
   /**
@@ -277,6 +286,8 @@ export class App extends React.Component<IAppProps, IAppState> {
   private updateIntervalHandle?: number
 
   private repositoryViewRef = React.createRef<RepositoryView>()
+
+  private repositorySwitcherDismissTimeout?: number
 
   /**
    * Gets a value indicating whether or not we're currently showing a
@@ -315,7 +326,10 @@ export class App extends React.Component<IAppProps, IAppState> {
       )
     })
 
-    this.state = props.appStore.getState()
+    this.state = {
+      ...props.appStore.getState(),
+      repositorySwitcher: null,
+    }
     props.appStore.onDidUpdate(state => {
       this.setState(state)
     })
@@ -375,9 +389,12 @@ export class App extends React.Component<IAppProps, IAppState> {
 
   public componentWillUnmount() {
     window.clearInterval(this.updateIntervalHandle)
+    window.clearTimeout(this.repositorySwitcherDismissTimeout)
 
     if (__DARWIN__) {
       window.removeEventListener('keydown', this.onMacOSWindowKeyDown)
+      window.removeEventListener('keyup', this.onRepositorySwitcherKeyUp)
+      window.removeEventListener('blur', this.hideRepositorySwitcher)
     }
   }
 
@@ -467,6 +484,8 @@ export class App extends React.Component<IAppProps, IAppState> {
         return this.showHistory(true)
       case 'choose-repository':
         return this.chooseRepository()
+      case 'switch-to-last-repository':
+        return this.switchToLastRepository()
       case 'add-local-repository':
         return this.showAddLocalRepo()
       case 'create-branch':
@@ -947,6 +966,84 @@ export class App extends React.Component<IAppProps, IAppState> {
     })
   }
 
+  private async switchToLastRepository() {
+    const repository = this.advanceRepositorySwitcher()
+
+    if (repository === null) {
+      return
+    }
+
+    await this.props.dispatcher.closeCurrentFoldout()
+    return this.props.dispatcher.selectRepository(repository)
+  }
+
+  private getRepositorySwitcherRepositories(): ReadonlyArray<Repository> {
+    const selectedRepository = this.state.selectedState?.repository
+
+    if (!(selectedRepository instanceof Repository)) {
+      return []
+    }
+
+    const repositoriesById = new Map<number, Repository>()
+    for (const repository of this.state.repositories) {
+      if (repository instanceof Repository) {
+        repositoriesById.set(repository.id, repository)
+      }
+    }
+
+    const repositories: Repository[] = [selectedRepository]
+    const seen = new Set<number>([selectedRepository.id])
+
+    for (const id of this.state.recentRepositories) {
+      const repository = repositoriesById.get(id)
+
+      if (repository !== undefined && !seen.has(repository.id)) {
+        repositories.push(repository)
+        seen.add(repository.id)
+      }
+    }
+
+    return repositories
+  }
+
+  private advanceRepositorySwitcher(): Repository | null {
+    const currentSwitcher = this.state.repositorySwitcher
+    const repositories =
+      currentSwitcher?.repositories ?? this.getRepositorySwitcherRepositories()
+
+    if (repositories.length <= 1) {
+      return null
+    }
+
+    const selectedIndex =
+      currentSwitcher === null
+        ? 1
+        : (currentSwitcher.selectedIndex + 1) % repositories.length
+
+    this.showRepositorySwitcher({ repositories, selectedIndex })
+
+    return repositories[selectedIndex]
+  }
+
+  private showRepositorySwitcher(repositorySwitcher: IRepositorySwitcherState) {
+    window.clearTimeout(this.repositorySwitcherDismissTimeout)
+
+    this.setState({ repositorySwitcher })
+
+    this.repositorySwitcherDismissTimeout = window.setTimeout(
+      this.hideRepositorySwitcher,
+      5000
+    )
+  }
+
+  private hideRepositorySwitcher = () => {
+    window.clearTimeout(this.repositorySwitcherDismissTimeout)
+
+    if (this.state.repositorySwitcher !== null) {
+      this.setState({ repositorySwitcher: null })
+    }
+  }
+
   private showBranches() {
     const state = this.state.selectedState
     if (state == null || state.type !== SelectionType.Repository) {
@@ -1083,6 +1180,8 @@ export class App extends React.Component<IAppProps, IAppState> {
 
     if (__DARWIN__) {
       window.addEventListener('keydown', this.onMacOSWindowKeyDown)
+      window.addEventListener('keyup', this.onRepositorySwitcherKeyUp)
+      window.addEventListener('blur', this.hideRepositorySwitcher)
     }
 
     document.addEventListener('focus', this.onDocumentFocus, {
@@ -1110,12 +1209,22 @@ export class App extends React.Component<IAppProps, IAppState> {
       return
     }
 
+    if (this.state.repositorySwitcher !== null && !event.metaKey) {
+      this.hideRepositorySwitcher()
+    }
+
     if (event.shiftKey && event.key === 'F10') {
       document.activeElement?.dispatchEvent(
         new Event('contextmenu', {
           bubbles: true, // Required for React's event system
         })
       )
+    }
+  }
+
+  private onRepositorySwitcherKeyUp = (event: KeyboardEvent) => {
+    if (event.key === 'Meta' || event.key === 'Escape') {
+      this.hideRepositorySwitcher()
     }
   }
 
@@ -3261,6 +3370,44 @@ export class App extends React.Component<IAppProps, IAppState> {
     return <div id="dragElement">{this.renderCurrentDragElement()}</div>
   }
 
+  private renderRepositorySwitcher(): JSX.Element | null {
+    const switcher = this.state.repositorySwitcher
+
+    if (switcher === null) {
+      return null
+    }
+
+    return (
+      <div id="repository-switcher" role="listbox" aria-label="Repositories">
+        <div className="repository-switcher-list">
+          {switcher.repositories.map((repository, index) => {
+            const selected = index === switcher.selectedIndex
+            const title = repository.alias ?? repository.name
+
+            return (
+              <div
+                key={repository.id}
+                className={classNames('repository-switcher-item', {
+                  selected,
+                })}
+                role="option"
+                aria-selected={selected}
+              >
+                <Octicon symbol={iconForRepository(repository)} />
+                <div className="repository-switcher-item-text">
+                  <div className="repository-switcher-item-title">{title}</div>
+                  <div className="repository-switcher-item-path">
+                    {repository.path}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   /**
    * Render the current drag element based on it's type. Used in conjunction
    * with the `Draggable` component.
@@ -3337,6 +3484,7 @@ export class App extends React.Component<IAppProps, IAppState> {
         {this.renderBanner()}
         {this.renderRepository()}
         {this.renderPopups()}
+        {this.renderRepositorySwitcher()}
         {this.renderDragElement()}
       </div>
     )
