@@ -198,6 +198,14 @@ export function buildDefaultMenuTemplate({
         click: emit('choose-repository'),
       },
       {
+        label: __DARWIN__
+          ? 'Switch to Last Repository'
+          : 'Switch to last repository',
+        id: 'switch-to-last-repository',
+        accelerator: __DARWIN__ ? 'Command+`' : 'Ctrl+Alt+T',
+        click: emit('switch-to-last-repository'),
+      },
+      {
         label: __DARWIN__ ? 'Show Branches List' : '&Branches list',
         id: 'show-branches-list',
         accelerator: 'CmdOrCtrl+B',

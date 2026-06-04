@@ -23,6 +23,7 @@ export type MenuIDs =
   | 'show-changes'
   | 'show-history'
   | 'show-repository-list'
+  | 'switch-to-last-repository'
   | 'show-branches-list'
   | 'open-working-directory'
   | 'show-repository-settings'
