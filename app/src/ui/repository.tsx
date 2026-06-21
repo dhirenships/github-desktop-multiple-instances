@@ -256,12 +256,15 @@ export class RepositoryView extends React.Component<
       branchName = tip.ref
     }
 
-    const localCommitSHAs = this.props.state.localCommitSHAs
-    const mostRecentLocalCommitSHA =
-      localCommitSHAs.length > 0 ? localCommitSHAs[0] : null
+    const currentCommitSHA =
+      tip.kind === TipState.Valid
+        ? tip.branch.tip.sha
+        : tip.kind === TipState.Detached
+        ? tip.currentSha
+        : null
     const mostRecentLocalCommit =
-      (mostRecentLocalCommitSHA
-        ? this.props.state.commitLookup.get(mostRecentLocalCommitSHA)
+      (currentCommitSHA
+        ? this.props.state.commitLookup.get(currentCommitSHA)
         : null) || null
 
     // -1 Because of right hand side border
