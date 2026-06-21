@@ -4134,6 +4134,9 @@ export class AppStore extends TypedBaseStore<IAppState> {
     if (state.branchesState.tip.kind === TipState.Valid) {
       const currentBranch = state.branchesState.tip.branch
       await gitStore.loadLocalCommits(currentBranch)
+      await gitStore.loadCommit(currentBranch.tip.sha)
+    } else if (state.branchesState.tip.kind === TipState.Detached) {
+      await gitStore.loadCommit(state.branchesState.tip.currentSha)
     } else if (state.branchesState.tip.kind === TipState.Unborn) {
       await gitStore.loadLocalCommits(null)
     }

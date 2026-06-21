@@ -238,6 +238,29 @@ export class GitStore extends BaseStore {
     return commits.map(c => c.sha)
   }
 
+  /**
+   * Load a specific commit into the repository commit cache.
+   */
+  public async loadCommit(sha: string): Promise<Commit | null> {
+    const cachedCommit = this.commitLookup.get(sha)
+    if (cachedCommit !== undefined) {
+      return cachedCommit
+    }
+
+    const commit = await this.performFailableOperation(() =>
+      getCommit(this.repository, sha)
+    )
+
+    if (commit == null) {
+      return null
+    }
+
+    this.commitLookup.set(commit.sha, commit)
+    this.emitUpdate()
+
+    return commit
+  }
+
   public async refreshTags() {
     const previousTags = this._localTags
     const newTags = await this.performFailableOperation(() =>
