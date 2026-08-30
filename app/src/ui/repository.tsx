@@ -180,10 +180,30 @@ export class RepositoryView extends React.Component<
   }
 
   public setFocusHistoryNeeded(): void {
+    this.focusChangesNeeded = false
+
+    if (
+      this.props.state.selectedSection === RepositorySectionTab.History &&
+      this.compareSidebarRef.current !== null
+    ) {
+      this.compareSidebarRef.current.focusHistory()
+      return
+    }
+
     this.focusHistoryNeeded = true
   }
 
   public setFocusChangesNeeded(): void {
+    this.focusHistoryNeeded = false
+
+    if (
+      this.props.state.selectedSection === RepositorySectionTab.Changes &&
+      this.changesSidebarRef.current !== null
+    ) {
+      this.changesSidebarRef.current.focus()
+      return
+    }
+
     this.focusChangesNeeded = true
   }
 
@@ -696,25 +716,53 @@ export class RepositoryView extends React.Component<
       return
     }
 
-    // Toggle tab selection on Ctrl+Tab. Note that we don't care
-    // about the shift key here, we can get away with that as long
-    // as there's only two tabs.
+    // Toggle tab selection on Ctrl+Tab. Note that we don't care about the
+    // shift key here; with only two tabs both directions have the same result.
     if (event.ctrlKey && event.key === 'Tab') {
       this.changeTab()
       event.preventDefault()
+      return
+    }
+
+    // Match the common macOS shortcut for moving between adjacent tabs. These
+    // are directional so that repeatedly pressing either shortcut is a no-op
+    // after reaching that tab.
+    if (
+      __DARWIN__ &&
+      event.metaKey &&
+      event.altKey &&
+      !event.ctrlKey &&
+      !event.shiftKey
+    ) {
+      if (event.key === 'ArrowLeft') {
+        this.changeTab(RepositorySectionTab.Changes)
+        event.preventDefault()
+      } else if (event.key === 'ArrowRight') {
+        this.changeTab(RepositorySectionTab.History)
+        event.preventDefault()
+      }
     }
   }
 
-  private changeTab() {
-    const section =
-      this.props.state.selectedSection === RepositorySectionTab.History
+  private changeTab(section?: RepositorySectionTab) {
+    const targetSection =
+      section ??
+      (this.props.state.selectedSection === RepositorySectionTab.History
         ? RepositorySectionTab.Changes
-        : RepositorySectionTab.History
+        : RepositorySectionTab.History)
 
-    this.props.dispatcher.changeRepositorySection(
-      this.props.repository,
-      section
-    )
+    if (targetSection === RepositorySectionTab.Changes) {
+      this.setFocusChangesNeeded()
+    } else {
+      this.setFocusHistoryNeeded()
+    }
+
+    if (targetSection !== this.props.state.selectedSection) {
+      this.props.dispatcher.changeRepositorySection(
+        this.props.repository,
+        targetSection
+      )
+    }
   }
 
   private onTabClicked = (tab: Tab) => {
